@@ -51,3 +51,6 @@ node_modules/
 # Fichiers système
 .DS_Store
 Thumbs.db
+# Fichiers locaux d'analyse
+IMMOPULSE_ANALYSE.txt
+src/app/api/config/

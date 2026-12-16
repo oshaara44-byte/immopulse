@@ -1,15 +1,16 @@
-import { createServerClient } from "@supabase/ssr";
+﻿import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
 
 export async function createClient() {
   const cookieStore = await cookies();
 
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+const supabaseAnonKey =
+  process.env.SUPABASE_PUBLIC_KEY;
 
-  if (!supabaseUrl || !supabaseAnonKey) {
-    throw new Error("Supabase environment variables are missing.");
-  }
+if (!supabaseUrl || !supabaseAnonKey) {
+  throw new Error("Supabase environment variables are missing.");
+}
 
   return createServerClient(supabaseUrl, supabaseAnonKey, {
     cookies: {
@@ -22,7 +23,7 @@ export async function createClient() {
             cookieStore.set(name, value, options),
           );
         } catch {
-          // Les Server Components ne peuvent pas toujours écrire les cookies.
+          // Les Server Components ne peuvent pas toujours Ã©crire les cookies.
         }
       },
     },

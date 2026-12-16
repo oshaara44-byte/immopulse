@@ -2,6 +2,7 @@
 
 import { FormEvent, useEffect, useState } from "react";
 import Link from "next/link";
+import type { AuthChangeEvent, Session } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/browser";
 
 export default function ResetPasswordPage() {
@@ -14,19 +15,27 @@ export default function ResetPasswordPage() {
   useEffect(() => {
     const supabase = createClient();
 
-    supabase.auth.getSession().then(({ data }) => {
-      setIsReady(Boolean(data.session));
-    });
+    async function checkSession() {
+      const result = await supabase.auth.getSession();
+      setIsReady(Boolean(result.data.session));
+    }
 
-    const {
-      data: { subscription },
-    } = supabase.auth.onAuthStateChange((event, session) => {
-      if (event === "PASSWORD_RECOVERY" && session) {
-        setIsReady(true);
-      }
-    });
+    void checkSession();
 
-    return () => subscription.unsubscribe();
+    const authListener = supabase.auth.onAuthStateChange(
+      (
+        event: AuthChangeEvent,
+        session: Session | null,
+      ) => {
+        if (event === "PASSWORD_RECOVERY" && session) {
+          setIsReady(true);
+        }
+      },
+    );
+
+    return () => {
+      authListener.data.subscription.unsubscribe();
+    };
   }, []);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {

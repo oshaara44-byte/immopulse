@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { FormEvent, useEffect, useMemo, useState } from "react";
+import { createClient } from "@/lib/supabase/browser";
 
 type Transaction = "sale" | "rent";
 
@@ -19,15 +20,6 @@ type Property = {
   rooms: number | null;
   surface: number | null;
   public_slug: string | null;
-};
-
-type SearchResponse = {
-  properties: Property[];
-  total: number;
-  page: number;
-  pageSize: number;
-  totalPages: number;
-  error?: string;
 };
 
 export default function SearchPage() {
@@ -48,42 +40,6 @@ export default function SearchPage() {
   const [isLoading, setIsLoading] = useState(false);
   const [message, setMessage] = useState("");
 
-  const queryString = useMemo(() => {
-    const params = new URLSearchParams();
-
-    const values = {
-      transaction,
-      property_type: propertyType,
-      city,
-      area,
-      min_price: minPrice,
-      max_price: maxPrice,
-      min_surface: minSurface,
-      min_rooms: minRooms,
-      bedrooms,
-      page: String(page),
-    };
-
-    Object.entries(values).forEach(([key, value]) => {
-      if (value) {
-        params.set(key, value);
-      }
-    });
-
-    return params.toString();
-  }, [
-    transaction,
-    propertyType,
-    city,
-    area,
-    minPrice,
-    maxPrice,
-    minSurface,
-    minRooms,
-    bedrooms,
-    page,
-  ]);
-
   const alertQueryString = useMemo(() => {
     const params = new URLSearchParams();
 
@@ -100,9 +56,7 @@ export default function SearchPage() {
     };
 
     Object.entries(values).forEach(([key, value]) => {
-      if (value) {
-        params.set(key, value);
-      }
+      if (value) params.set(key, value);
     });
 
     return params.toString();
@@ -123,29 +77,79 @@ export default function SearchPage() {
     setMessage("");
 
     try {
-      const response = await fetch(
-        `/api/properties/search?${queryString}`,
-        {
-          cache: "no-store",
-        },
-      );
+      const supabase = createClient();
 
-      const result = (await response.json()) as SearchResponse;
+      let query = supabase
+        .from("properties")
+        .select(
+          "id, title, description, transaction, property_type, price, currency, city, area, bedrooms, rooms, surface, public_slug",
+          { count: "exact" },
+        )
+        .eq("status", "published")
+        .not("public_slug", "is", null);
 
-      if (!response.ok) {
-        setMessage(result.error || "Impossible de charger les biens.");
+      if (transaction === "sale" || transaction === "rent") {
+        query = query.eq("transaction", transaction);
+      }
+
+      if (propertyType) {
+        query = query.eq("property_type", propertyType);
+      }
+
+      if (city) {
+        query = query.ilike("city", `%${city}%`);
+      }
+
+      if (area) {
+        query = query.ilike("area", `%${area}%`);
+      }
+
+      if (minPrice && Number.isFinite(Number(minPrice))) {
+        query = query.gte("price", Number(minPrice));
+      }
+
+      if (maxPrice && Number.isFinite(Number(maxPrice))) {
+        query = query.lte("price", Number(maxPrice));
+      }
+
+      if (minSurface && Number.isFinite(Number(minSurface))) {
+        query = query.gte("surface", Number(minSurface));
+      }
+
+      if (minRooms && Number.isFinite(Number(minRooms))) {
+        query = query.gte("rooms", Number(minRooms));
+      }
+
+      if (bedrooms && Number.isFinite(Number(bedrooms))) {
+        query = query.gte("bedrooms", Number(bedrooms));
+      }
+
+      const pageSize = 12;
+      const from = (page - 1) * pageSize;
+      const to = from + pageSize - 1;
+
+      const { data, error, count } = await query
+        .order("created_at", { ascending: false })
+        .range(from, to);
+
+      if (error) {
+        setMessage(error.message);
         setProperties([]);
         setTotal(0);
+        setTotalPages(1);
         return;
       }
 
-      setProperties(result.properties);
-      setTotal(result.total);
-      setTotalPages(result.totalPages);
+      const totalResults = count ?? 0;
+
+      setProperties((data ?? []) as Property[]);
+      setTotal(totalResults);
+      setTotalPages(Math.max(1, Math.ceil(totalResults / pageSize)));
     } catch {
-      setMessage("Impossible de contacter le serveur.");
+      setMessage("Impossible de contacter Supabase.");
       setProperties([]);
       setTotal(0);
+      setTotalPages(1);
     } finally {
       setIsLoading(false);
     }
@@ -153,11 +157,23 @@ export default function SearchPage() {
 
   useEffect(() => {
     void loadProperties();
-  }, [queryString]);
+  }, [
+    transaction,
+    propertyType,
+    city,
+    area,
+    minPrice,
+    maxPrice,
+    minSurface,
+    minRooms,
+    bedrooms,
+    page,
+  ]);
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setPage(1);
+    void loadProperties();
   }
 
   function resetFilters() {

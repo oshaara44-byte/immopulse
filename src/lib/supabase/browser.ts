@@ -10,16 +10,17 @@ export function createClient() {
   }
 
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const supabaseAnonKey =process.env.SUPABASE_PUBLIC_KEY;
+  const supabasePublicKey = process.env.SUPABASE_PUBLIC_KEY;
 
-       
-  if (!supabaseUrl || !supabaseAnonKey) {
-    throw new Error("Supabase environment variables are missing.");
+  if (!supabaseUrl || !supabasePublicKey) {
+    throw new Error(
+      "NEXT_PUBLIC_SUPABASE_URL ou SUPABASE_PUBLIC_KEY est manquante.",
+    );
   }
 
   browserClient = createBrowserClient(
     supabaseUrl,
-    supabaseAnonKey,
+    supabasePublicKey,
   );
 
   return browserClient;
